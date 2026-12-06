@@ -1,0 +1,48 @@
+# prek builtins need no repo clone or venv, so commits work offline.
+# https://prek.j178.dev/builtin/
+repos:
+  - repo: builtin
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+      - id: detect-private-key
+      - id: check-shebang-scripts-are-executable
+      - id: check-executables-have-shebangs
+
+  # A tripwire for a pasted credential, not a scanner. gitleaks is not used
+  # because its hook builds from Go source on first run, which fails without
+  # network access.
+  - repo: builtin
+    hooks:
+      - id: deny-pattern
+        alias: block-secret-tokens
+        name: block common secret tokens
+        # AWS akid | GitHub | Google | Slack | Stripe | Anthropic | OpenAI | GitLab
+        args:
+          - 'AKIA[0-9A-Z]{16}'
+          - 'gh[posru]_[A-Za-z0-9]{36,}'
+          - 'AIza[0-9A-Za-z_-]{35}'
+          - 'xox[baprs]-[0-9A-Za-z-]{10,}'
+          - 'sk_live_[0-9A-Za-z]{24,}'
+          - 'sk-ant-[A-Za-z0-9_-]{20,}'
+          - 'sk-proj-[A-Za-z0-9_-]{20,}'
+          - 'glpat-[0-9A-Za-z_-]{20}'
+
+  - repo: local
+    hooks:
+      # gofmt -l exits 0 even when it lists files, so fail on any output.
+      - id: gofmt
+        name: gofmt
+        entry: sh -c 'out=$(gofmt -l "$@") && [ -z "$out" ] || { gofmt -d "$@"; exit 1; }' --
+        language: unsupported
+        types: [go]
+      - id: go-vet
+        name: go vet
+        entry: go vet ./...
+        language: unsupported
+        types: [go]
+        pass_filenames: false
+
+fail_fast: true
