@@ -134,34 +134,18 @@ func waitForMagnetMetadata(ctx context.Context, t *torrent.Torrent) {
 	go seedTorrent(ctx, t)
 }
 
+var httpClient = &http.Client{Timeout: time.Minute}
+
 func addTorrent(client *torrent.Client, url, downloadDir string) (*torrent.Torrent, error) {
-	// Handle regular torrent file URLs
 	torrentPath := filepath.Join(downloadDir, filepath.Base(url))
 
-	// Download torrent file if it doesn't exist
-	if _, err := os.Stat(torrentPath); os.IsNotExist(err) {
+	meta, err := loadTorrentFile(torrentPath)
+	if err != nil {
 		log.Printf("📥 Downloading torrent file: %s", url)
-		resp, err := http.Get(url)
-		if err != nil {
-			return nil, fmt.Errorf("❌ Failed to download torrent: %w", err)
-		}
-		defer resp.Body.Close()
-
-		out, err := os.Create(torrentPath)
-		if err != nil {
-			return nil, fmt.Errorf("❌ Failed to create torrent file: %w", err)
-		}
-		defer out.Close()
-
-		if _, err = out.ReadFrom(resp.Body); err != nil {
-			return nil, fmt.Errorf("❌ Failed to save torrent file: %w", err)
+		if meta, err = downloadTorrentFile(url, torrentPath); err != nil {
+			return nil, err
 		}
 		log.Printf("✅ Torrent file saved: %s", torrentPath)
-	}
-
-	meta, err := metainfo.LoadFromFile(torrentPath)
-	if err != nil {
-		return nil, fmt.Errorf("❌ Failed to load torrent metadata: %w", err)
 	}
 
 	t, err := client.AddTorrent(meta)
@@ -170,6 +154,54 @@ func addTorrent(client *torrent.Client, url, downloadDir string) (*torrent.Torre
 	}
 
 	return t, nil
+}
+
+// loadTorrentFile also decodes the info dict, since LoadFromFile accepts
+// any bencode, such as a tracker-style error reply.
+func loadTorrentFile(path string) (*metainfo.MetaInfo, error) {
+	meta, err := metainfo.LoadFromFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := meta.UnmarshalInfo(); err != nil {
+		return nil, err
+	}
+	return meta, nil
+}
+
+// downloadTorrentFile only writes dest once the body parses as a torrent,
+// because addTorrent reuses whatever file is at dest on every later start.
+func downloadTorrentFile(url, dest string) (*metainfo.MetaInfo, error) {
+	resp, err := httpClient.Get(url)
+	if err != nil {
+		return nil, fmt.Errorf("❌ Failed to download torrent: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("❌ Failed to download torrent: %s", resp.Status)
+	}
+
+	tmp, err := os.CreateTemp(filepath.Dir(dest), ".download-*.torrent")
+	if err != nil {
+		return nil, fmt.Errorf("❌ Failed to create torrent file: %w", err)
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.ReadFrom(resp.Body)
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, fmt.Errorf("❌ Failed to save torrent file: %w", err)
+	}
+
+	meta, err := loadTorrentFile(tmp.Name())
+	if err != nil {
+		return nil, fmt.Errorf("❌ Downloaded file is not a valid torrent: %w", err)
+	}
+	if err := os.Rename(tmp.Name(), dest); err != nil {
+		return nil, fmt.Errorf("❌ Failed to save torrent file: %w", err)
+	}
+	return meta, nil
 }
 
 func seedTorrent(ctx context.Context, t *torrent.Torrent) {
