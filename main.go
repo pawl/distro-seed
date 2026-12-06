@@ -17,10 +17,7 @@ import (
 	"github.com/anacrolix/torrent/metainfo"
 )
 
-const (
-	statusInterval   = 30 * time.Second // Frequency of status logging
-	announceInterval = 10 * time.Minute // Re-announce to trackers/DHT
-)
+const statusInterval = 30 * time.Second
 
 func main() {
 	// Disable the default timestamp in log package to avoid duplicate dates
@@ -53,7 +50,6 @@ func main() {
 
 	// Periodic tasks
 	go logPeriodicTorrentStatus(ctx, client, seedStatsFile, &totalUploaded)
-	go periodicAnnounce(ctx, client)
 
 	processTorrents(ctx, client, torrentList, *downloadDir)
 
@@ -254,39 +250,6 @@ func logCurrentTorrentStatus(client *torrent.Client, seedStatsFile string, total
 	_, err = fmt.Fprintf(file, "%d", *totalUploaded)
 	if err != nil {
 		log.Printf("Error: Failed to write total uploaded to file: %v", err)
-	}
-}
-
-// Periodically re-announce to DHT and trackers
-func periodicAnnounce(ctx context.Context, client *torrent.Client) {
-	ticker := time.NewTicker(15 * time.Minute) // Announce every 15 minutes
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			log.Println("🔄 Re-announcing torrents to trackers and DHT...")
-
-			for _, t := range client.Torrents() {
-				if t.Stats().TotalPeers < 10 { // Only re-announce if we have few peers
-					log.Printf("🔄 Re-announcing: %s", t.Name())
-
-					// Re-announce to all trackers
-					for _, tracker := range t.Metainfo().AnnounceList {
-						t.ModifyTrackers([][]string{tracker})
-					}
-
-					// Re-announce to DHT
-					var infoHash [20]byte
-					copy(infoHash[:], t.InfoHash().Bytes())
-					for _, dhtServer := range client.DhtServers() {
-						dhtServer.Announce(infoHash, client.LocalPort(), true)
-					}
-				}
-			}
-		}
 	}
 }
 
