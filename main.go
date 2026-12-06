@@ -33,6 +33,7 @@ func main() {
 
 	downloadDir := flag.String("dir", getEnv("DOWNLOAD_DIR", "./downloads"), "Directory to store downloaded files")
 	torrentURLs := flag.String("url", getEnv("TORRENT_URLS", ""), "Comma-separated list of torrent URLs or magnet links")
+	listenPort := flag.Int("port", 6881, "TCP and UDP port to accept peer connections on")
 	flag.Parse()
 
 	// Set the path for seedStatsFile dynamically based on downloadDir
@@ -45,7 +46,7 @@ func main() {
 	torrentList := parseTorrentURLs(*torrentURLs)
 	ensureDirectoryExists(*downloadDir)
 
-	client := configureTorrentClient(*downloadDir)
+	client := configureTorrentClient(*downloadDir, *listenPort)
 	defer client.Close()
 
 	// Initialize the grand total uploaded amount from the stats file
@@ -82,9 +83,10 @@ func ensureDirectoryExists(path string) {
 	}
 }
 
-func configureTorrentClient(downloadDir string) *torrent.Client {
+func configureTorrentClient(downloadDir string, listenPort int) *torrent.Client {
 	cfg := torrent.NewDefaultClientConfig()
 	cfg.DataDir = downloadDir
+	cfg.ListenPort = listenPort
 	cfg.Seed = true
 	cfg.NoUpload = false // Allow uploading
 
