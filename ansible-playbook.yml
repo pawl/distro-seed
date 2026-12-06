@@ -59,11 +59,6 @@
           - "'kbdinteractiveauthentication no' in sshd_effective.stdout_lines"
         fail_msg: "sshd still allows password logins; check /etc/ssh/sshd_config.d/ and sshd_config"
 
-    - name: Restart SSH
-      systemd:
-        name: ssh
-        state: restarted
-
     # ======= FIREWALL SETUP =======
     - name: Allow SSH in UFW
       community.general.ufw:
@@ -86,11 +81,6 @@
       community.general.ufw:
         state: enabled
         policy: deny
-
-    - name: Restart UFW
-      systemd:
-        name: ufw
-        state: restarted
 
     # ======= CREATE REQUIRED DIRECTORIES =======
     - name: Ensure seeder directories exist

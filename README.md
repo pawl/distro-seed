@@ -14,8 +14,6 @@ This project provides an **Ansible playbook** to set up a **fresh Ubuntu VPS** f
 
 # Install dependencies
 asdf plugin add python && asdf install python 3.12.8 && asdf global python 3.12.8
-asdf plugin add rust && asdf install rust latest && asdf global rust latest
-brew install openssl
 
 # Set up virtual environment
 python -m venv .venv
@@ -24,7 +22,6 @@ source .venv/bin/activate
 # Install Ansible & dependencies
 pip install --upgrade pip
 pip install -r requirements.txt
-ansible-galaxy install -r requirements.yml
 ansible-galaxy collection install -r requirements.yml
 ```
 
@@ -59,7 +56,7 @@ This will generate a **Linux-compatible binary**.
 ## **🚀 Running the Seeder Locally (For Testing)**
 To test on macOS:
 ```bash
-go run main.go -dir ./downloads -url "https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-12.9.0-amd64-netinst.iso.torrent"
+go run . -dir ./downloads -url "https://releases.ubuntu.com/26.04.1/ubuntu-26.04.1-live-server-amd64.iso.torrent"
 ```
 
 ---
