@@ -1,0 +1,23 @@
+# Monthly for Go modules, quarterly for actions, which only touch CI. Security
+# updates ignore the schedule. The cooldown skips releases younger than a week,
+# which are the ones most often yanked or found compromised.
+version: 2
+updates:
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      go-deps:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "quarterly"
+    groups:
+      actions:
+        patterns: ["*"]
