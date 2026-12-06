@@ -4,6 +4,8 @@
   become: true
   vars_files:
     - vars.yml
+  vars:
+    listen_port: 6881
 
   tasks:
     # ======= SYSTEM UPDATES =======
@@ -50,13 +52,13 @@
     - name: Allow BitTorrent traffic (TCP)
       community.general.ufw:
         rule: allow
-        port: "6881"
+        port: "{{ listen_port }}"
         proto: "tcp"
 
     - name: Allow BitTorrent traffic (UDP)
       community.general.ufw:
         rule: allow
-        port: "6881"
+        port: "{{ listen_port }}"
         proto: "udp"
 
     - name: Enable UFW and set default deny policy
@@ -107,7 +109,7 @@
 
           [Service]
           User={{ seeder_user }}
-          ExecStart=/opt/distro-seed/distro-seed -dir /opt/distro-seed/downloads -url "{{ torrent_urls }}"
+          ExecStart=/opt/distro-seed/distro-seed -dir /opt/distro-seed/downloads -port {{ listen_port }} -url "{{ torrent_urls }}"
           Restart=always
           # Ensure service restarts after failure
           RestartSec=5
