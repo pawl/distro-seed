@@ -201,12 +201,18 @@ func downloadTorrentFile(url, dest string) (*metainfo.MetaInfo, error) {
 }
 
 func seedTorrent(ctx context.Context, t *torrent.Torrent) {
-	<-t.GotInfo()   // Wait for metadata before proceeding
-	t.DownloadAll() // Ensure we have the entire file before seeding
+	select {
+	case <-t.GotInfo():
+	case <-ctx.Done():
+		return
+	}
+	t.DownloadAll()
+	select {
+	case <-t.Complete().On():
+	case <-ctx.Done():
+		return
+	}
 	log.Printf("🌱 Seeding: %s (Size: %d MB)", t.Name(), t.Length()/1024/1024)
-
-	// Keep running until termination signal
-	<-ctx.Done()
 }
 
 func readTotalUploaded(seedStatsFile string) int64 {
