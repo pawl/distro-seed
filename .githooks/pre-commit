@@ -1,9 +1,7 @@
 #!/bin/sh
-# Enabled per clone by `make hooks`.
-# Resolves prek at commit time rather than using the shim `prek install`
-# writes, which hardcodes a path that breaks when the npx cache is pruned.
-# A missing prek warns and lets the commit through, since CI runs the same
-# hooks on every PR.
+# Finds prek at commit time because the shim `prek install` writes points into the
+# npx cache and breaks when that is pruned. Skips with a warning when prek can't
+# start, since CI runs the same hooks.
 
 if command -v prek >/dev/null 2>&1; then
 	set -- prek
@@ -13,7 +11,11 @@ elif command -v npx >/dev/null 2>&1; then
 	set -- npx --yes @j178/prek
 else
 	echo "pre-commit: no prek, uvx or npx found, skipping hooks." >&2
-	echo "pre-commit: CI runs them anyway; run 'make check' before pushing." >&2
+	exit 0
+fi
+
+if ! "$@" --version >/dev/null 2>&1; then
+	echo "pre-commit: '$*' would not start (offline?), skipping hooks." >&2
 	exit 0
 fi
 
